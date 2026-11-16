@@ -518,7 +518,6 @@ docker compose logs -f                        # 跟踪日志
 &lt;h2&gt;4. 总结&lt;/h2&gt;
 &lt;p&gt;欢迎大家来我的探针参观 &lt;a href=&quot;https://link.juejin.cn?target=https%3A%2F%2Fstatus.iloli.love%2F&quot;&gt;status.iloli.love/&lt;/a&gt; ，蹭蹭大家的流量（bushi&lt;/p&gt;
 &lt;p&gt;到这里，Komari的搭建及基础配置就完成了，感谢你的阅读，komari还有一些好玩的配置项，这里就先不多赘述了，以后 （下辈子） 再填坑吧&lt;/p&gt;
-</content:encoded></item><item><title>测试</title><link>https://lewis.heiok.top/posts/%E6%80%9D%E6%BA%90/test/</link><guid isPermaLink="true">https://lewis.heiok.top/posts/%E6%80%9D%E6%BA%90/test/</guid><pubDate>Wed, 02 Sep 2026 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;一、简介&lt;/h2&gt;
 </content:encoded></item><item><title>CodeGraph 安装与使用指南</title><link>https://lewis.heiok.top/posts/codegraph-%E5%AE%89%E8%A3%85%E4%B8%8E%E4%BD%BF%E7%94%A8%E6%8C%87%E5%8D%97/</link><guid isPermaLink="true">https://lewis.heiok.top/posts/codegraph-%E5%AE%89%E8%A3%85%E4%B8%8E%E4%BD%BF%E7%94%A8%E6%8C%87%E5%8D%97/</guid><pubDate>Wed, 02 Sep 2026 00:00:00 GMT</pubDate><content:encoded>&lt;blockquote&gt;
 &lt;p&gt;原文链接：https://zhuanlan.zhihu.com/p/2044864852875818711
 抓取时间：2026-09-02 10:47:38&lt;/p&gt;
@@ -3715,6 +3714,690 @@ pnpm install
 &lt;/ul&gt;
 &lt;p&gt;如果你也经常在多个前端项目之间切换，尤其是项目 Node 版本差异比较大，Volta 会比手动切换版本省心很多。&lt;/p&gt;
 &lt;p&gt;它不只是“安装多个 Node 版本”，更重要的是把版本管理这件事从个人习惯变成项目配置。&lt;/p&gt;
+</content:encoded></item><item><title>SQLAlchemy</title><link>https://lewis.heiok.top/posts/%E6%80%9D%E6%BA%90/sqlalchemy-zw7b7h/</link><guid isPermaLink="true">https://lewis.heiok.top/posts/%E6%80%9D%E6%BA%90/sqlalchemy-zw7b7h/</guid><pubDate>Thu, 12 Mar 2026 00:00:00 GMT</pubDate><content:encoded>&lt;h1&gt;SQLAlchemy&lt;/h1&gt;
+&lt;h1&gt;SQLAlchemy 使用指南&lt;/h1&gt;
+&lt;h2&gt;1. 安装与基础配置&lt;/h2&gt;
+&lt;h3&gt;安装&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;pip install sqlalchemy
+# 如需使用ORM，还需安装数据库驱动
+pip install pymysql  # MySQL
+pip install psycopg2  # PostgreSQL
+pip install sqlite3  # SQLite (Python内置)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;基础配置&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker, declarative_base
+
+# 创建引擎
+# SQLite
+engine = create_engine(&apos;sqlite:///database.db&apos;, echo=True)
+
+# MySQL
+engine = create_engine(&apos;mysql+pymysql://user:password@localhost:3306/dbname&apos;, echo=True)
+
+# PostgreSQL
+engine = create_engine(&apos;postgresql://user:password@localhost:5432/dbname&apos;, echo=True)
+
+# echo=True 会打印执行的SQL语句，便于调试
+# 创建会话工厂
+Session = sessionmaker(bind=engine)
+session = Session()
+
+# ORM基类
+Base = declarative_base()
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;2. 原生SQL执行 (Core模式)&lt;/h2&gt;
+&lt;h3&gt;查询数据&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;from sqlalchemy import text
+
+# 方式1: 直接查询
+with engine.connect() as conn:
+    result = conn.execute(text(&quot;SELECT * FROM users&quot;))
+    for row in result:
+        print(row)
+
+# 方式2: 使用参数化查询 (防止SQL注入)
+with engine.connect() as conn:
+    result = conn.execute(
+        text(&quot;SELECT * FROM users WHERE age &amp;gt; :age&quot;),
+        {&quot;age&quot;: 18}
+    )
+    for row in result:
+        print(row)
+
+# 方式3: 返回DataFrame (Pandas集成)
+import pandas as pd
+
+def select_mysql(engine, sql):
+    &quot;&quot;&quot;执行查询并返回DataFrame&quot;&quot;&quot;
+    with engine.begin() as conn:
+        df = pd.read_sql(text(sql), conn)
+    return df
+
+df = select_mysql(engine, &quot;SELECT * FROM users WHERE age &amp;gt; 18&quot;)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;执行更新/插入/删除&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;def execute_sql(engine, sql):
+    &quot;&quot;&quot;执行SQL语句(INSERT/UPDATE/DELETE)&quot;&quot;&quot;
+    conn = engine.connect()
+    trans = None
+    try:
+        trans = conn.begin()
+        conn.execute(text(sql))
+        trans.commit()
+    except Exception as e:
+        if trans:
+            trans.rollback()
+        raise e
+    finally:
+        conn.close()
+
+# 使用示例
+execute_sql(engine, &quot;INSERT INTO users (name, age) VALUES (&apos;张三&apos;, 25)&quot;)
+execute_sql(engine, &quot;UPDATE users SET age = 26 WHERE name = &apos;张三&apos;&quot;)
+execute_sql(engine, &quot;DELETE FROM users WHERE id = 1&quot;)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;3. ORM模型定义&lt;/h2&gt;
+&lt;h3&gt;定义数据模型&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
+from sqlalchemy.orm import relationship
+from datetime import datetime
+
+class User(Base):
+    __tablename__ = &apos;users&apos;
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String(50), nullable=False, comment=&apos;用户名&apos;)
+    email = Column(String(100), unique=True, comment=&apos;邮箱&apos;)
+    age = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    # 关系映射
+    orders = relationship(&quot;Order&quot;, back_populates=&quot;user&quot;)
+    
+    def __repr__(self):
+        return f&quot;&amp;lt;User(id={self.id}, name=&apos;{self.name}&apos;, age={self.age})&amp;gt;&quot;
+
+class Order(Base):
+    __tablename__ = &apos;orders&apos;
+    
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey(&apos;users.id&apos;))
+    product_name = Column(String(100))
+    price = Column(Integer)
+    
+    user = relationship(&quot;User&quot;, back_populates=&quot;orders&quot;)
+    
+    def __repr__(self):
+        return f&quot;&amp;lt;Order(id={self.id}, product=&apos;{self.product_name}&apos;, price={self.price})&amp;gt;&quot;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;创建表&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# 创建所有表
+Base.metadata.create_all(engine)
+
+# 删除所有表
+# Base.metadata.drop_all(engine)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;4. ORM增删改查&lt;/h2&gt;
+&lt;h3&gt;新增数据&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# 单条插入
+user = User(name=&apos;张三&apos;, email=&apos;zhangsan@example.com&apos;, age=25)
+session.add(user)
+session.commit()
+
+# 批量插入
+users = [
+    User(name=&apos;李四&apos;, email=&apos;lisi@example.com&apos;, age=30),
+    User(name=&apos;王五&apos;, email=&apos;wangwu@example.com&apos;, age=28),
+]
+session.add_all(users)
+session.commit()
+
+# 获取自增ID
+print(user.id)  # 提交后可以获取自动生成的ID
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;查询数据&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# 查询所有
+users = session.query(User).all()
+
+# 条件查询
+user = session.query(User).filter(User.name == &apos;张三&apos;).first()
+users = session.query(User).filter(User.age &amp;gt; 20).all()
+
+# 多条件查询 (AND)
+users = session.query(User).filter(
+    User.age &amp;gt; 20,
+    User.name.like(&apos;%张%&apos;)
+).all()
+
+# 多条件查询 (OR)
+from sqlalchemy import or_
+users = session.query(User).filter(
+    or_(User.age &amp;gt; 30, User.name == &apos;张三&apos;)
+).all()
+
+# 排序、分页
+users = session.query(User)\
+    .filter(User.age &amp;gt; 20)\
+    .order_by(User.age.desc())\
+    .limit(10)\
+    .offset(5)\
+    .all()
+
+# 统计数量
+count = session.query(User).filter(User.age &amp;gt; 20).count()
+
+# 只查询部分字段
+results = session.query(User.name, User.age).all()
+for name, age in results:
+    print(f&quot;{name}: {age}&quot;)
+
+# 使用聚合函数
+from sqlalchemy import func
+result = session.query(
+    func.count(User.id),
+    func.avg(User.age)
+).first()
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;更新数据&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# 方式1: 查询后更新
+user = session.query(User).filter(User.id == 1).first()
+if user:
+    user.age = 26
+    session.commit()
+
+# 方式2: 批量更新
+session.query(User).filter(User.age &amp;lt; 18).update({&quot;age&quot;: 18})
+session.commit()
+
+# 方式3: 使用表达式
+session.query(User).filter(User.id == 1).update(
+    {User.age: User.age + 1},
+    synchronize_session=False
+)
+session.commit()
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;删除数据&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# 方式1: 查询后删除
+user = session.query(User).filter(User.id == 1).first()
+if user:
+    session.delete(user)
+    session.commit()
+
+# 方式2: 批量删除
+session.query(User).filter(User.age &amp;lt; 18).delete()
+session.commit()
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;5. 关系映射与关联查询&lt;/h2&gt;
+&lt;h3&gt;一对多关系&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# 定义 (已在上面定义)
+# User -&amp;gt; orders: 一个用户有多个订单
+# Order -&amp;gt; user: 一个订单属于一个用户
+
+# 查询用户的订单
+user = session.query(User).filter(User.id == 1).first()
+for order in user.orders:
+    print(order.product_name)
+
+# 查询订单的用户
+order = session.query(Order).filter(Order.id == 1).first()
+print(order.user.name)
+
+# 连接查询
+results = session.query(User, Order)\
+    .join(Order, User.id == Order.user_id)\
+    .all()
+for user, order in results:
+    print(f&quot;{user.name} - {order.product_name}&quot;)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;多对多关系&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;from sqlalchemy import Table
+
+# 关联表
+student_course = Table(
+    &apos;student_course&apos;, Base.metadata,
+    Column(&apos;student_id&apos;, Integer, ForeignKey(&apos;students.id&apos;)),
+    Column(&apos;course_id&apos;, Integer, ForeignKey(&apos;courses.id&apos;))
+)
+
+class Student(Base):
+    __tablename__ = &apos;students&apos;
+    
+    id = Column(Integer, primary_key=True)
+    name = Column(String(50))
+    
+    courses = relationship(
+        &quot;Course&quot;,
+        secondary=student_course,
+        back_populates=&quot;students&quot;
+    )
+
+class Course(Base):
+    __tablename__ = &apos;courses&apos;
+    
+    id = Column(Integer, primary_key=True)
+    name = Column(String(50))
+    
+    students = relationship(
+        &quot;Student&quot;,
+        secondary=student_course,
+        back_populates=&quot;courses&quot;
+    )
+
+# 使用
+student = session.query(Student).first()
+for course in student.courses:
+    print(course.name)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;6. 事务管理&lt;/h2&gt;
+&lt;h3&gt;手动事务控制&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;from sqlalchemy.exc import SQLAlchemyError
+
+try:
+    # 开启事务 (session默认在事务中)
+    user = User(name=&apos;测试用户&apos;, age=20)
+    session.add(user)
+    
+    order = Order(user_id=user.id, product_name=&apos;商品&apos;, price=100)
+    session.add(order)
+    
+    # 提交事务
+    session.commit()
+    print(&quot;事务提交成功&quot;)
+    
+except SQLAlchemyError as e:
+    # 回滚事务
+    session.rollback()
+    print(f&quot;事务失败: {e}&quot;)
+    
+finally:
+    # 关闭session
+    session.close()
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;使用上下文管理器&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;from contextlib import contextmanager
+
+@contextmanager
+def session_scope():
+    &quot;&quot;&quot;提供事务范围的上下文管理器&quot;&quot;&quot;
+    session = Session()
+    try:
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+# 使用
+with session_scope() as session:
+    user = User(name=&apos;测试&apos;, age=25)
+    session.add(user)
+    # 自动commit或rollback
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;7. 常用技巧&lt;/h2&gt;
+&lt;h3&gt;查询结果转换为字典&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;user = session.query(User).first()
+user_dict = {
+    &apos;id&apos;: user.id,
+    &apos;name&apos;: user.name,
+    &apos;age&apos;: user.age,
+}
+
+# 或在模型中添加方法
+class User(Base):
+    # ... 字段定义 ...
+    
+    def to_dict(self):
+        return {
+            &apos;id&apos;: self.id,
+            &apos;name&apos;: self.name,
+            &apos;age&apos;: self.age,
+            &apos;email&apos;: self.email,
+        }
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;懒加载与预加载&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# 懒加载 (默认): 访问关系属性时才查询
+user = session.query(User).first()
+print(user.orders)  # 此时才查询orders表
+
+# 预加载: 一次性加载关联数据,避免N+1问题
+from sqlalchemy.orm import joinedload
+
+users = session.query(User).options(
+    joinedload(User.orders)
+).all()
+
+for user in users:
+    for order in user.orders:
+        print(f&quot;{user.name} - {order.product_name}&quot;)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;批量操作优化&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# 批量插入优化
+users = [User(name=f&apos;用户{i}&apos;, age=20+i) for i in range(1000)]
+session.bulk_save_objects(users)
+session.commit()
+
+# 或者使用bulk_insert_mappings
+session.bulk_insert_mappings(User, [
+    {&apos;name&apos;: &apos;用户1&apos;, &apos;age&apos;: 20},
+    {&apos;name&apos;: &apos;用户2&apos;, &apos;age&apos;: 21},
+])
+session.commit()
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;8. 常见问题&lt;/h2&gt;
+&lt;h3&gt;1. 数据库连接池配置&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;engine = create_engine(
+    &apos;mysql+pymysql://user:pass@localhost/db&apos;,
+    pool_size=10,          # 连接池大小
+    max_overflow=20,       # 超过pool_size后最多创建的连接
+    pool_recycle=3600,     # 连接回收时间(秒)
+    pool_pre_ping=True,    # 连接前检查可用性
+)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;2. 中文编码问题&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# MySQL连接字符串添加charset参数
+engine = create_engine(
+    &apos;mysql+pymysql://user:pass@localhost/db?charset=utf8mb4&apos;
+)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;3. 打印SQL语句&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# 方式1: 创建引擎时
+engine = create_engine(&apos;sqlite:///db.sqlite&apos;, echo=True)
+
+# 方式2: 运行时控制
+import logging
+logging.basicConfig()
+logging.getLogger(&apos;sqlalchemy.engine&apos;).setLevel(logging.INFO)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;4. 字段默认值&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;# Python层面默认值
+created_at = Column(DateTime, default=datetime.now)
+
+# 数据库层面默认值
+created_at = Column(DateTime, server_default=text(&apos;CURRENT_TIMESTAMP&apos;))
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;9. 实用代码模板&lt;/h2&gt;
+&lt;h3&gt;完整的数据库工具类&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker, declarative_base
+import pandas as pd
+
+Base = declarative_base()
+
+class DatabaseManager:
+    def __init__(self, db_url):
+        self.engine = create_engine(db_url, echo=False, pool_pre_ping=True)
+        self.Session = sessionmaker(bind=self.engine)
+    
+    def create_tables(self):
+        &quot;&quot;&quot;创建所有表&quot;&quot;&quot;
+        Base.metadata.create_all(self.engine)
+    
+    def get_session(self):
+        &quot;&quot;&quot;获取session&quot;&quot;&quot;
+        return self.Session()
+    
+    def select_to_df(self, sql, params=None):
+        &quot;&quot;&quot;查询并返回DataFrame&quot;&quot;&quot;
+        with self.engine.begin() as conn:
+            if params:
+                df = pd.read_sql(text(sql), conn, params=params)
+            else:
+                df = pd.read_sql(text(sql), conn)
+        return df
+    
+    def execute_sql(self, sql, params=None):
+        &quot;&quot;&quot;执行SQL语句&quot;&quot;&quot;
+        with self.engine.begin() as conn:
+            if params:
+                conn.execute(text(sql), params)
+            else:
+                conn.execute(text(sql))
+
+# 使用示例
+db = DatabaseManager(&apos;sqlite:///test.db&apos;)
+df = db.select_to_df(&quot;SELECT * FROM users WHERE age &amp;gt; :age&quot;, {&quot;age&quot;: 18})
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;参考资料&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href=&quot;https://docs.sqlalchemy.org/&quot;&gt;SQLAlchemy官方文档&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://docs.sqlalchemy.org/en/20/orm/&quot;&gt;SQLAlchemy ORM教程&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://docs.sqlalchemy.org/en/20/core/&quot;&gt;SQLAlchemy Core教程&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+</content:encoded></item><item><title>vscode python导入模块找不到</title><link>https://lewis.heiok.top/posts/%E6%80%9D%E6%BA%90/vscode-python-import-module-not-found-gh5bt/</link><guid isPermaLink="true">https://lewis.heiok.top/posts/%E6%80%9D%E6%BA%90/vscode-python-import-module-not-found-gh5bt/</guid><pubDate>Sun, 04 Jan 2026 00:00:00 GMT</pubDate><content:encoded>&lt;h1&gt;vscode python导入模块找不到&lt;/h1&gt;
+&lt;p&gt;#从根本上优雅地解决 VSCode 中的 Python 模块导入问题&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;原文：&lt;a href=&quot;https://blog.csdn.net/weixin_45312236/article/details/137077440&quot;&gt;从根本上优雅地解决 VSCode 中的 Python 模块导入问题_vscode无法导入python函数-CSDN博客&lt;/a&gt;&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;&amp;lt;p&amp;gt;整体概述：&lt;br /&gt;
+在我尝试运行 &lt;code&gt;test_deal_file.py&lt;/code&gt;​ 时，我遇到了一个 &lt;code&gt;ModuleNotFoundError&lt;/code&gt;​ 错误，Python告诉我找不到名为 &lt;code&gt;controllers&lt;/code&gt;​ 的模块。这意味着我无法从 &lt;code&gt;deal_file.py&lt;/code&gt;​ 中导入 &lt;code&gt;read_excel&lt;/code&gt;​ 函数。&amp;lt;/p&amp;gt;&lt;br /&gt;
+&amp;lt;p&amp;gt;为了解决这个问题，我尝试了几种方法。&lt;br /&gt;
+首先，我使用了相对导入，这在不改变当前工作目录的情况下是有效的，但一旦我切换了目录，这个方法就不行了。&lt;br /&gt;
+接着，我尝试动态地将当前工作目录添加到 &lt;code&gt;sys.path&lt;/code&gt;​ 中。&lt;br /&gt;
+这样做虽然有效，但我觉得这种方法不够优雅。&amp;lt;/p&amp;gt;&lt;br /&gt;
+&amp;lt;p&amp;gt;所以，我决定采取一种更彻底的解决方案。&lt;br /&gt;
+我通过修改 VSCode 的 &lt;code&gt;settings.json&lt;/code&gt;​ 文件，设置了 &lt;code&gt;PYTHONPATH&lt;/code&gt;​ 环境变量，确保了我的项目路径 &lt;code&gt;my_project&lt;/code&gt;​ 被加入到模块搜索路径中。&lt;br /&gt;
+我在settings.json&lt;code&gt;中为不同的操作系统配置了&lt;/code&gt;terminal.integrated.env` 部分，然后重启了虚拟环境和集成终端。重新运行我的文件后，问题终于解决了。&amp;lt;/p&amp;gt;&lt;br /&gt;
+&amp;lt;p&amp;gt;通过这篇文章，我想和大家分享如何以一种更优雅的方式解决 Python 项目中的模块导入问题。&lt;br /&gt;
+同时，我也介绍了如何在 VSCode 中管理项目环境变量和运行路径，这对于解决开发过程中的环境配置问题非常有帮助。希望我的经验能成为其他开发者在面对类似问题时的宝贵资源。&amp;lt;/p&amp;gt;&lt;/p&gt;
+&lt;h2&gt;我的问题解决过程&lt;/h2&gt;
+&lt;p&gt;&lt;strong&gt;（想直接看解决教程的直接跳到下一个标题内容）&lt;/strong&gt;&lt;br /&gt;
+我的项目结构是这样的&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;my_project/
+├── controllers/
+│   ├── __init__.py     
+│   └── deal_file.py     
+└── tests/
+    ├── __init__.py      
+    └── test_deal_file.py
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;结果运行test_deal_file.py会出现报错信息：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;# 报错信息
+    from controllers.deal_file import read_excel
+ModuleNotFoundError: No module named &apos;controllers&apos;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;我尝试了引用改成&lt;code&gt;from ..controllers.deal_file import read_excel&lt;/code&gt;，terminal不切换目录可以运行成功，但切换目录后还是运行失败&lt;/p&gt;
+&lt;p&gt;我又尝试了&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;import sys
+import os
+sys.path.append(os.getcwd())
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;但是说实话，不是很美观&lt;/p&gt;
+&lt;p&gt;我决定从根本上解决这个问题。&lt;/p&gt;
+&lt;p&gt;首先我打印我所有运行路径&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;import sys
+paths = sys.path
+for path in paths:
+    print(path)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;输出结果果然，不包含我&lt;code&gt;my_project&lt;/code&gt;的路径。如何把my_project路径添加到系统运行路径呢？方法如下:&lt;/p&gt;
+&lt;h2&gt;vscode  解决模块导入问题的流程&lt;/h2&gt;
+&lt;p&gt;&lt;strong&gt;1. 打开设置界面&lt;/strong&gt;&lt;br /&gt;
+在 VSCode 中，您可以通过点击左下角的齿轮图标然后选择 “Settings” 来打开设置界面。&lt;br /&gt;
+另一种方式是使用快捷键 Ctrl + ,（在 Mac 上是 Cmd + ,）直接打开设置界面。&lt;img src=&quot;https://i-blog.csdnimg.cn/blog_migrate/96359bee67e2d967b0884451a895d31e.png&quot; alt=&quot;在这里插入图片描述&quot; /&gt;&lt;br /&gt;
+&lt;strong&gt;2. 选择合适的工作区&lt;/strong&gt;&lt;br /&gt;
+打开setting界面后，上面有三个选项，对应着三种级别的设置文件工作区（workspace）、远程（remote）和用户（user）。每个级别的设置都有其特定的用途和作用范围。&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;‍&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;&amp;lt;p&amp;gt;&lt;strong&gt;用户设置（User settings）&lt;/strong&gt; ： 位于全局级别，适用于您计算机上的所有 VSCode 实例。 路径通常在&lt;br /&gt;
+~/.config/Code/User/settings.json（Unix/Linux）或&lt;br /&gt;
+%APPDATA%\Code\User\settings.json（Windows）。 用于存储您希望在所有项目和环境中使用的全局配置。&lt;br /&gt;
+&lt;strong&gt;工作区设置（Workspace settings）&lt;/strong&gt; ： 特定于当前打开的工作区或项目。 路径通常在工作区根目录下的 .vscode/settings.json 文件中。 用于存储针对特定项目或工作区的配置，这些配置不会影响其他项目。&lt;br /&gt;
+&lt;strong&gt;远程设置（Remote settings&lt;/strong&gt;）： 特定于远程开发环境，例如通过 SSH 或容器连接的远程服务器。 路径通常在 .vscode-remote/settings.json 文件中，这个文件位于您的本地工作区目录下。 用于存储针对远程开发环境的配置，如&lt;br /&gt;
+SSH 连接设置、容器设置等。&amp;lt;/p&amp;gt;&lt;/p&gt;
+&lt;p&gt;现在你需要选择适合你的设置文件：&lt;br /&gt;
+如果环境变量仅适用于特定项目，您应该在工作区设置文件中添加它们。&lt;br /&gt;
+如果环境变量需要在所有项目中使用，您应该在用户设置文件中添加它们。&lt;br /&gt;
+如果环境变量是针对远程开发环境的，您应该在远程设置文件中添加它们。&lt;br /&gt;
+​&lt;img src=&quot;https://i-blog.csdnimg.cn/blog_migrate/d83effac744ae4337198782fff2ad6e6.png&quot; alt=&quot;在这里插入图片描述&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;3. 打开对应工作区的setting.json页面&lt;/strong&gt;&lt;br /&gt;
+往下滑找到Edit in setting.json，点击打开&lt;br /&gt;
+​&lt;img src=&quot;https://i-blog.csdnimg.cn/blog_migrate/17be4f7552d6b46c4673e0fbd069c78b.png&quot; alt=&quot;在这里插入图片描述&quot; /&gt;&lt;br /&gt;
+&lt;strong&gt;4. 编辑setting.json&lt;/strong&gt;&lt;br /&gt;
+接下来你要修改这个文件&lt;br /&gt;
+​&lt;img src=&quot;https://i-blog.csdnimg.cn/blog_migrate/aa890c4e2d5c6964414d2b724be6f404.png&quot; alt=&quot;在这里插入图片描述&quot; /&gt;&lt;br /&gt;
+下面内容复制到你的setting.json文件中，并保存&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;{&amp;lt;!-- --&amp;gt;
+    &quot;terminal.integrated.env.windows&quot;: {&amp;lt;!-- --&amp;gt;
+        &quot;PYTHONPATH&quot;: &quot;/path/to/your/project&quot;
+    },
+    &quot;terminal.integrated.env.linux&quot;: {&amp;lt;!-- --&amp;gt;
+        &quot;PYTHONPATH&quot;: &quot;/path/to/your/project&quot;
+    },
+    &quot;terminal.integrated.env.osx&quot;: {&amp;lt;!-- --&amp;gt;
+        &quot;PYTHONPATH&quot;: &quot;/path/to/your/project&quot;
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;img src=&quot;https://i-blog.csdnimg.cn/blog_migrate/a4315250935af19a96a31d999cdcf7b6.png&quot; alt=&quot;在这里插入图片描述&quot; /&gt;&lt;br /&gt;
+&amp;lt;li&amp;gt;&lt;br /&gt;
+&amp;lt;p&amp;gt;重启虚拟环境&lt;br /&gt;
+Unix/Linux 系统：&lt;code&gt;source /path/to/venv/bin/activate&lt;/code&gt;​&lt;br /&gt;
+Windows 系统：&lt;code&gt;\path\to\venv\Scripts\activate&lt;/code&gt;​&lt;br /&gt;
+​&lt;img src=&quot;https://i-blog.csdnimg.cn/blog_migrate/bf3d5c9df3e4fb96b9ba99884e520cd7.png&quot; alt=&quot;在这里插入图片描述&quot; /&gt;&amp;lt;/p&amp;gt;&lt;br /&gt;
+&amp;lt;/li&amp;gt;&amp;lt;li&amp;gt;&lt;br /&gt;
+&amp;lt;p&amp;gt;关闭terminal集成终端&lt;br /&gt;
+在 VSCode 中，关闭当前打开的集成终端。&lt;br /&gt;
+​&lt;img src=&quot;https://i-blog.csdnimg.cn/blog_migrate/628b3c00999209f27276cbce73a5a7a0.png&quot; alt=&quot;在这里插入图片描述&quot; /&gt;&amp;lt;/p&amp;gt;&lt;br /&gt;
+&amp;lt;/li&amp;gt;&amp;lt;li&amp;gt;&lt;br /&gt;
+&amp;lt;p&amp;gt;打开新的集成终端：&lt;br /&gt;
+通过点击 VSCode 顶部的 “Terminal” 菜单或者使用快捷键 Ctrl+ (在 Mac 上是Cmd+  ) 来打开一个新的集成终端窗口。&lt;br /&gt;
+​&lt;img src=&quot;https://i-blog.csdnimg.cn/blog_migrate/8e12de334dd3d2d0111131183e0d5df0.png&quot; alt=&quot;在这里插入图片描述&quot; /&gt;&amp;lt;/p&amp;gt;&lt;br /&gt;
+&amp;lt;/li&amp;gt;&amp;lt;li&amp;gt;&lt;br /&gt;
+&amp;lt;p&amp;gt;重新运行你的文件&lt;br /&gt;
+可以看到你的项目路径已经添加到环境，项目也可以正常运行了👌&lt;br /&gt;
+​&lt;img src=&quot;https://i-blog.csdnimg.cn/blog_migrate/596840e9384f9579405a5bd24114c951.png&quot; alt=&quot;在这里插入图片描述&quot; /&gt;&amp;lt;/p&amp;gt;&lt;br /&gt;
+&amp;lt;/li&amp;gt;&lt;/p&gt;
+&lt;p&gt;‍&lt;/p&gt;
+</content:encoded></item><item><title>python-uv 管理器</title><link>https://lewis.heiok.top/posts/%E6%80%9D%E6%BA%90/pythonuv-manager-z1ullfz/</link><guid isPermaLink="true">https://lewis.heiok.top/posts/%E6%80%9D%E6%BA%90/pythonuv-manager-z1ullfz/</guid><pubDate>Tue, 30 Dec 2025 00:00:00 GMT</pubDate><content:encoded>&lt;h1&gt;python-uv 管理器&lt;/h1&gt;
+&lt;h1&gt;安装&lt;/h1&gt;
+&lt;pre&gt;&lt;code&gt;# macOS / Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+# Windows（PowerShell）
+Invoke-WebRequest -UseBasicParsing https://astral.sh/uv/install.ps1 | Invoke-Expression
+
+# 包管理器安装
+# Homebrew (macOS)：
+brew install uv
+# apt (Ubuntu/Debian)：
+sudo apt install uv
+# Chocolatey (Windows)：
+choco install uv
+# Winget（Windows）
+winget install uv
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h1&gt;基础命令&lt;/h1&gt;
+&lt;pre&gt;&lt;code&gt;# 查看可用的python版本
+uv python list
+
+# 安装特定python版本
+uv python install 3.11.6
+
+# 设置全局默认python版本
+uv python default 3.12
+
+# 安装 requests
+uv pip install requests
+
+# 安装多个包
+uv pip install requests flask pandas
+
+# 安装指定版本
+uv pip install requests==2.31.0
+
+# 安装开发依赖（如 pytest）
+uv pip install -e .[dev]
+
+&lt;/code&gt;&lt;/pre&gt;
+&lt;blockquote&gt;
+&lt;p&gt;uv pip install 会自动创建虚拟环境（除非你显式使用 --no-venv）&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h2&gt;1. 使用国内镜像源（解决 SSL/网络问题）&lt;/h2&gt;
+&lt;p&gt;使用清华镜像源（推荐）&lt;/p&gt;
+&lt;p&gt;uv pip install requests&lt;br /&gt;
+-i https://pypi.tuna.tsinghua.edu.cn/simple/&lt;br /&gt;
+--trusted-host pypi.tuna.tsinghua.edu.cn&lt;br /&gt;
+--native-tls&lt;/p&gt;
+&lt;h2&gt;2. 创建和管理虚拟环境&lt;/h2&gt;
+&lt;pre&gt;&lt;code&gt;# 创建虚拟环境（自动激活）
+uv venv
+
+# 指定路径创建
+uv venv ./myenv
+
+# 激活虚拟环境（Linux/macOS）
+source myenv/bin/activate
+
+# 激活虚拟环境（Windows）
+myenv\Scripts\activate
+
+# 退出虚拟环境
+deactivate
+
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;3. 运行 Python 脚本（替代 python script.py）&lt;/h2&gt;
+&lt;pre&gt;&lt;code&gt;# 运行脚本，自动使用虚拟环境
+uv run script.py
+
+# 运行带有依赖的脚本
+uv run -m mymodule
+
+# 运行 Jupyter Notebook
+uv run jupyter notebook
+
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;4.管理 pyproject.toml（现代 Python 项目配置）&lt;/h2&gt;
+&lt;pre&gt;&lt;code&gt;# pyproject.toml
+[build-system]
+requires = [&quot;setuptools&amp;gt;=45&quot;, &quot;wheel&quot;]
+build-backend = &quot;setuptools.build_meta&quot;
+
+[project]
+name = &quot;myproject&quot;
+version = &quot;0.1.0&quot;
+description = &quot;A sample project&quot;
+dependencies = [
+    &quot;requests&amp;gt;=2.25.0&quot;,
+    &quot;click&amp;gt;=8.0.0&quot;
+]
+
+[project.optional-dependencies]
+dev = [
+    &quot;pytest&amp;gt;=6.0.0&quot;,
+    &quot;black&quot;,
+    &quot;flake8&quot;
+]
+
+# uv sync 如果安装太慢，可以设置国内镜像源 https://pypi.tuna.tsinghua.edu.cn/simple
+[tool.uv]
+index-url = &quot;https://pypi.tuna.tsinghua.edu.cn/simple&quot;
+
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;使用 uv 管理依赖：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;# 安装所有依赖（包括 dev）
+uv pip install -e .[dev]
+
+# 安装运行依赖
+uv pip install -e .
+
+# 仅安装 dev 依赖
+uv pip install -e .[dev]
+
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;‍&lt;/p&gt;
 </content:encoded></item><item><title>Docker 部署 Mihomo (Clash Meta) 核心 + WebUI 指南</title><link>https://lewis.heiok.top/posts/%E6%8A%80%E5%B7%A7%E6%9D%82%E7%83%A9/docker-%E9%83%A8%E7%BD%B2-mihomo-clash-meta-%E6%A0%B8%E5%BF%83-webui-%E6%8C%87%E5%8D%97/</link><guid isPermaLink="true">https://lewis.heiok.top/posts/%E6%8A%80%E5%B7%A7%E6%9D%82%E7%83%A9/docker-%E9%83%A8%E7%BD%B2-mihomo-clash-meta-%E6%A0%B8%E5%BF%83-webui-%E6%8C%87%E5%8D%97/</guid><description>详细介绍如何在 Docker 环境中部署 Mihomo (Clash Meta) 核心 + Metacubexd WebUI，包含完整配置文件和 TUN 模式透明代理设置</description><pubDate>Thu, 11 Dec 2025 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;流程概览&lt;/h2&gt;
 &lt;p&gt;&lt;img src=&quot;https://cc.deepfal.cn/2025/12/11/693a93c68000a.png&quot; alt=&quot;&quot; /&gt;&lt;/p&gt;
 &lt;h2&gt;前言&lt;/h2&gt;
