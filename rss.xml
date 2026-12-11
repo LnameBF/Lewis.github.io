@@ -1,4 +1,310 @@
-<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Lewis</title><description>Lewis Site</description><link>https://lewis.heiok.top/</link><language>zh_CN</language><item><title>Google Antigravity 2.0 实操指南：安全边界、开发闭环与高效进阶玩法</title><link>https://lewis.heiok.top/posts/ai/google-antigravity-20-%E5%AE%9E%E6%93%8D%E6%8C%87%E5%8D%97/</link><guid isPermaLink="true">https://lewis.heiok.top/posts/ai/google-antigravity-20-%E5%AE%9E%E6%93%8D%E6%8C%87%E5%8D%97/</guid><description>聚焦 Google Antigravity 2.0 日常开发实操：整理独立工作区与 OS 终端沙箱权限配置、/plan + /grill-me + /browser 完整开发闭环、Orchestrator 双模型接力策略，以及 @ 引用、/btw、/automation 与 Remote Control 等高阶技巧。</description><pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;blockquote&gt;
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Lewis</title><description>Lewis Site</description><link>https://lewis.heiok.top/</link><language>zh_CN</language><item><title>uv 常用命令速查手册</title><link>https://lewis.heiok.top/posts/%E6%8A%80%E5%B7%A7%E6%9D%82%E7%83%A9/uv-%E5%B8%B8%E7%94%A8%E5%91%BD%E4%BB%A4%E9%80%9F%E6%9F%A5%E6%89%8B%E5%86%8C/</link><guid isPermaLink="true">https://lewis.heiok.top/posts/%E6%8A%80%E5%B7%A7%E6%9D%82%E7%83%A9/uv-%E5%B8%B8%E7%94%A8%E5%91%BD%E4%BB%A4%E9%80%9F%E6%9F%A5%E6%89%8B%E5%86%8C/</guid><description>整理 uv 在日常开发中最常用的命令，涵盖安装与更新、Python 版本管理、项目依赖管理、虚拟环境、uv pip 兼容接口、uvx/uv tool 工具管理以及缓存与镜像配置</description><pubDate>Fri, 11 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;前言&lt;/h2&gt;
+&lt;p&gt;&lt;strong&gt;uv&lt;/strong&gt; 是 Astral 用 Rust 编写的极速 Python 包与项目管理器，可以把它理解为 &lt;code&gt;pip&lt;/code&gt;、&lt;code&gt;pip-tools&lt;/code&gt;、&lt;code&gt;virtualenv&lt;/code&gt;、&lt;code&gt;pyenv&lt;/code&gt;、&lt;code&gt;poetry&lt;/code&gt; 等工具的高性能替代品。它的特点是：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;快&lt;/strong&gt;：依赖解析和安装速度通常比 pip 快一个数量级；&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;一体化&lt;/strong&gt;：既能管理 Python 解释器版本，也能管理项目依赖、虚拟环境和命令行工具；&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;兼容&lt;/strong&gt;：直接读写 &lt;code&gt;pyproject.toml&lt;/code&gt;、&lt;code&gt;requirements.txt&lt;/code&gt;、&lt;code&gt;uv.lock&lt;/code&gt;，可平滑接入现有项目。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;blockquote&gt;
+&lt;p&gt;💡 &lt;strong&gt;Windows 用户注意&lt;/strong&gt;：uv 原生支持 Windows，推荐用 PowerShell 安装；如果执行 &lt;code&gt;uvx&lt;/code&gt; 等命令提示脚本无法运行，可先执行 &lt;code&gt;Set-ExecutionPolicy -Scope CurrentUser RemoteSigned&lt;/code&gt;。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;本文按使用频率整理 uv 的常用命令，方便日常速查。&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2&gt;一、安装与更新&lt;/h2&gt;
+&lt;h3&gt;1. 安装 uv&lt;/h3&gt;
+&lt;p&gt;macOS / Linux：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;curl -LsSf https://astral.sh/uv/install.sh | sh
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Windows（PowerShell）：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;powershell -ExecutionPolicy ByPass -c &quot;irm https://astral.sh/uv/install.ps1 | iex&quot;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;其他方式：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;pip install uv              # 用 pip 安装
+brew install uv             # macOS Homebrew
+winget install astral.uv    # Windows winget
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;2. 验证与更新&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;uv --version          # 查看版本
+uv self version       # 查看 uv 自身版本
+uv self update        # 更新 uv 到最新版
+uv help               # 查看帮助
+uv help run           # 查看某个子命令的帮助
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;二、Python 版本管理&lt;/h2&gt;
+&lt;p&gt;uv 可以直接下载、安装和管理 Python 解释器，很多场景下可以替代 pyenv。&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;# 列出可安装的 Python 版本（包括已安装和远程可下载的）
+uv python list
+
+# 安装指定版本（可同时安装多个）
+uv python install 3.12
+uv python install 3.12.7 3.11.10
+
+# 查看已安装解释器的路径
+uv python find 3.12
+
+# 查看 uv 管理解释器的目录
+uv python dir
+
+# 在当前目录固定 Python 版本（写入 .python-version，可提交到仓库）
+uv python pin 3.12.7
+
+# 升级已安装的补丁版本
+uv python upgrade 3.12
+
+# 卸载指定版本
+uv python uninstall 3.12.7
+&lt;/code&gt;&lt;/pre&gt;
+&lt;blockquote&gt;
+&lt;p&gt;⚠️ 若 uv 下载解释器失败，可设置镜像源，例如 &lt;code&gt;UV_PYTHON_INSTALL_MIRROR=https://ghproxy.net/https://github.com/astral-sh/python-build-standalone/releases/download&lt;/code&gt;。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;hr /&gt;
+&lt;h2&gt;三、项目管理&lt;/h2&gt;
+&lt;p&gt;uv 的项目模式以 &lt;code&gt;pyproject.toml&lt;/code&gt; 为核心，并用 &lt;code&gt;uv.lock&lt;/code&gt; 锁定依赖版本。&lt;/p&gt;
+&lt;h3&gt;1. 初始化项目&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;uv init my-project              # 创建应用项目
+cd my-project
+
+uv init --lib my-lib            # 创建库项目
+uv init my-app --python 3.12    # 指定 Python 版本
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;2. 添加与移除依赖&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;uv add requests                       # 添加依赖，并自动同步环境、更新 uv.lock
+uv add &quot;requests&amp;gt;=2.31&quot;               # 带版本约束
+uv add -U requests                    # 添加时升级到最新版本
+uv add --dev pytest                   # 添加到开发依赖
+uv add --group test pytest            # 添加到自定义依赖组
+uv add -r requirements.txt            # 从 requirements.txt 批量添加
+uv add                                # 根据当前 pyproject.toml 同步环境
+
+uv remove requests                    # 移除依赖
+uv remove --dev pytest                # 移除开发依赖
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;3. 同步与运行&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;uv sync                   # 按 uv.lock 同步依赖到本地虚拟环境
+uv sync --frozen          # 严格按锁文件安装，不更新 uv.lock
+uv sync --locked          # 若 uv.lock 与 pyproject.toml 不一致则报错
+uv sync --no-dev          # 只安装正式依赖，跳过开发依赖
+uv sync --python 3.11     # 指定 Python 版本
+
+uv run python main.py     # 在项目中运行脚本（自动同步环境）
+uv run pytest             # 运行测试
+uv run --with pandas script.py        # 临时追加依赖运行一次
+uv run --python 3.12 script.py        # 临时指定解释器运行
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;4. 锁文件、依赖树与构建&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;uv lock                            # 生成/更新 uv.lock
+uv lock --upgrade                  # 升级所有依赖
+uv lock --upgrade-package requests # 只升级指定包
+
+uv tree                            # 查看依赖树
+uv tree --depth 1                  # 只看一层依赖
+
+uv export --format requirements-txt -o requirements.txt   # 导出为 requirements.txt
+
+uv version                         # 查看项目版本
+uv version --bump minor            # 递增版本号（patch/minor/major）
+
+uv build                           # 构建 sdist 和 wheel
+uv publish                         # 发布到 PyPI
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;四、虚拟环境管理&lt;/h2&gt;
+&lt;pre&gt;&lt;code&gt;uv venv                           # 在当前目录创建 .venv
+uv venv myenv                     # 指定虚拟环境目录名
+uv venv --python 3.12 .venv       # 指定 Python 版本
+uv venv --seed                    # 同时安装 pip / setuptools / wheel
+uv venv --clear                   # 清空后重建
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;激活虚拟环境：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;# macOS / Linux
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+# Windows CMD
+.venv\Scripts\activate.bat
+&lt;/code&gt;&lt;/pre&gt;
+&lt;blockquote&gt;
+&lt;p&gt;💡 使用 &lt;code&gt;uv add&lt;/code&gt; / &lt;code&gt;uv run&lt;/code&gt; / &lt;code&gt;uv sync&lt;/code&gt; 时，uv 会自动查找或创建 &lt;code&gt;.venv&lt;/code&gt;，绝大多数情况下无需手动激活。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;hr /&gt;
+&lt;h2&gt;五、uv pip 兼容接口&lt;/h2&gt;
+&lt;p&gt;如果暂时不想迁移到 uv 的项目模式，可以直接用 &lt;code&gt;uv pip&lt;/code&gt; 替代 &lt;code&gt;pip&lt;/code&gt;，速度更快。&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;# 安装包
+uv pip install requests
+uv pip install -r requirements.txt
+uv pip install -e .                       # 可编辑安装当前项目
+uv pip install &quot;pandas&amp;gt;=2.0&quot; &quot;numpy&quot;
+
+# 卸载包
+uv pip uninstall requests
+uv pip uninstall -r requirements.txt
+
+# 查看包
+uv pip list
+uv pip freeze                             # 输出依赖列表
+uv pip freeze &amp;gt; requirements.txt          # 导出依赖到文件
+uv pip show requests                      # 查看包详情
+uv pip tree                               # 查看已安装包依赖树
+
+# 依赖检查与同步
+uv pip check                              # 检查依赖冲突
+uv pip sync requirements.txt              # 让环境严格等于给定依赖列表
+
+# 编译依赖（替代 pip-tools）
+uv pip compile requirements.in -o requirements.txt
+uv pip compile requirements.in -o requirements.txt --python-version 3.12   # 指定 Python 版本解析
+&lt;/code&gt;&lt;/pre&gt;
+&lt;blockquote&gt;
+&lt;p&gt;💡 &lt;code&gt;uv pip&lt;/code&gt; 默认作用于当前激活的虚拟环境或 &lt;code&gt;.venv&lt;/code&gt;；加 &lt;code&gt;--system&lt;/code&gt; 才会安装到系统 Python，请谨慎使用。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;hr /&gt;
+&lt;h2&gt;六、工具管理（uvx / uv tool）&lt;/h2&gt;
+&lt;h3&gt;1. 临时运行工具：uvx&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;uvx&lt;/code&gt; 是 &lt;code&gt;uv tool run&lt;/code&gt; 的别名，会在临时隔离环境中安装并运行工具，用完即走，不污染项目环境。&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;uvx ruff check .                  # 临时运行 ruff
+uvx black --version               # 临时运行 black
+uvx --from black black --version  # 从指定包运行工具
+uvx --with pandas python -c &quot;import pandas&quot;   # 临时附带额外依赖
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;2. 持久化安装工具：uv tool&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;uv tool install ruff              # 安装命令行工具，自动加入 PATH
+uv tool install &quot;black==24.4.2&quot;   # 安装指定版本
+uv tool list                      # 列出已安装工具
+uv tool run ruff check .          # 运行已安装工具（等同于 uvx）
+uv tool upgrade ruff              # 升级指定工具
+uv tool upgrade --all             # 升级所有工具
+uv tool uninstall ruff            # 卸载工具
+uv tool dir                       # 查看工具安装目录
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;七、缓存与配置&lt;/h2&gt;
+&lt;h3&gt;1. 缓存管理&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;uv cache dir        # 查看缓存目录
+uv cache size       # 查看缓存大小
+uv cache clean      # 清空缓存
+uv cache prune      # 清理过期缓存
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Windows 下缓存默认位于 &lt;code&gt;%LOCALAPPDATA%\uv\cache&lt;/code&gt;。&lt;/p&gt;
+&lt;h3&gt;2. 使用国内镜像源&lt;/h3&gt;
+&lt;p&gt;临时通过环境变量指定：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;# macOS / Linux
+export UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple
+
+# Windows PowerShell
+$env:UV_DEFAULT_INDEX=&quot;https://pypi.tuna.tsinghua.edu.cn/simple&quot;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;也可以在项目 &lt;code&gt;pyproject.toml&lt;/code&gt; 中持久配置：&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;[[tool.uv.index]]
+url = &quot;https://pypi.tuna.tsinghua.edu.cn/simple&quot;
+default = true
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;3. 常用选项&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;uv sync --offline     # 离线模式，只用缓存
+uv sync --no-cache    # 不使用缓存
+uv run -v script.py   # 显示详细日志（-vv 更详细）
+uv run -q script.py   # 静默模式
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;八、速查表&lt;/h2&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;场景&lt;/th&gt;
+&lt;th&gt;命令&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;安装 uv&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;curl -LsSf https://astral.sh/uv/install.sh | sh&lt;/code&gt;（Win：&lt;code&gt;irm https://astral.sh/uv/install.ps1 | iex&lt;/code&gt;）&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;更新 uv&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv self update&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;列出 Python 版本&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv python list&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;安装 Python 版本&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv python install 3.12&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;固定项目 Python 版本&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv python pin 3.12&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;初始化项目&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv init my-project&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;添加依赖&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv add requests&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;添加开发依赖&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv add --dev pytest&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;移除依赖&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv remove requests&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;同步环境&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv sync&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;运行脚本&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv run python main.py&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;生成/更新锁文件&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv lock&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;查看依赖树&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv tree&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;导出 requirements.txt&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv export --format requirements-txt -o requirements.txt&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;创建虚拟环境&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv venv&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;安装 requirements.txt&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv pip install -r requirements.txt&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;导出已装依赖&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv pip freeze &amp;gt; requirements.txt&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;编译依赖文件&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv pip compile requirements.in -o requirements.txt&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;临时运行工具&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uvx ruff check .&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;安装命令行工具&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv tool install ruff&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;清理缓存&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;uv cache clean&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;掌握以上命令，基本可以覆盖日常 Python 版本管理、项目依赖管理和工具运行的所有需求。&lt;/p&gt;
+</content:encoded></item><item><title>Google Antigravity 2.0 实操指南：安全边界、开发闭环与高效进阶玩法</title><link>https://lewis.heiok.top/posts/ai/google-antigravity-20-%E5%AE%9E%E6%93%8D%E6%8C%87%E5%8D%97/</link><guid isPermaLink="true">https://lewis.heiok.top/posts/ai/google-antigravity-20-%E5%AE%9E%E6%93%8D%E6%8C%87%E5%8D%97/</guid><description>聚焦 Google Antigravity 2.0 日常开发实操：整理独立工作区与 OS 终端沙箱权限配置、/plan + /grill-me + /browser 完整开发闭环、Orchestrator 双模型接力策略，以及 @ 引用、/btw、/automation 与 Remote Control 等高阶技巧。</description><pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;blockquote&gt;
 &lt;p&gt;参考来源：&lt;a href=&quot;https://zhuanlan.zhihu.com/p/2109668462658441650&quot;&gt;【保姆级教程】Google 反重力（Antigravity 2.0）彻底玩明白！看这一篇就够了 - 知乎&lt;/a&gt;（作者：程序员Sunday）&lt;/p&gt;
 &lt;p&gt;本文略去安装、账号与汉化步骤，聚焦已经上手之后的&lt;strong&gt;日常实操工作流、安全权限控制、模型编排与高频技巧&lt;/strong&gt;。&lt;/p&gt;
 &lt;/blockquote&gt;
